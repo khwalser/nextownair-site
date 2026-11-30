@@ -153,21 +153,53 @@
     return s;
   }
   function sameRoute(a,b){return a.length===b.length&&a.every((x,i)=>x===b[i]);}
-  function firstDiff(a,b){
-    const n=Math.min(a.length,b.length);
-    for(let i=0;i<n;i++)if(a[i]!==b[i])return i;
-    return a.length===b.length?-1:n;
+  // Match stops in order, including repeats such as DTW -> ROC -> DTW.
+  // An LCS avoids treating a moved or inserted stop as if it were the old
+  // airport merely because it now occupies the same array position.
+  function matchingStops(oldRoute,newRoute){
+    const n=oldRoute.length,m=newRoute.length;
+    const dp=Array.from({length:n+1},()=>Array(m+1).fill(0));
+    for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)
+      dp[i][j]=oldRoute[i]===newRoute[j]?1+dp[i+1][j+1]:Math.max(dp[i+1][j],dp[i][j+1]);
+    const mapping=new Map();let i=0,j=0;
+    while(i<n&&j<m){
+      if(oldRoute[i]===newRoute[j]){mapping.set(i,j);i++;j++;}
+      else if(dp[i+1][j]>=dp[i][j+1])i++;
+      else j++;
+    }
+    return mapping;
   }
   function reconcileRoute(state,newRoute){
-    const next=normalizeRoute(newRoute);
-    const old=state.route||[];
-    if(sameRoute(old,next)){state.route=next;state.autoConnectors=(state.autoConnectors||[]).filter(code=>next.includes(code));state.autoConnectorIndices=(state.autoConnectorIndices||[]).filter(i=>i>0&&i<next.length-1);return state;}
-    const d=firstDiff(old,next);
-    const legCut=Math.max(0,d-1);
-    Object.keys(state.selections||{}).forEach(k=>{if(Number(k)>=legCut)delete state.selections[k];});
-    Object.keys(state.stays||{}).forEach(k=>{if(Number(k)>=Math.max(1,d))delete state.stays[k];});
+    const next=normalizeRoute(newRoute),old=state.route||[];
+    if(sameRoute(old,next)){
+      state.route=next;
+      state.autoConnectors=(state.autoConnectors||[]).filter(code=>next.includes(code));
+      state.autoConnectorIndices=(state.autoConnectorIndices||[]).filter(i=>i>0&&i<next.length-1);
+      return state;
+    }
+    const match=matchingStops(old,next),stays={};
+    // Night-based stays belong to a surviving destination, not an array
+    // index. Absolute departure-date choices also follow that destination;
+    // itinerary validation will reject dates that precede arrival.
+    for(const [key,stay] of Object.entries(state.stays||{})){
+      const oldIndex=Number(key),newIndex=match.get(oldIndex);
+      if(Number.isInteger(newIndex)&&newIndex>0&&newIndex<next.length-1)
+        stays[String(newIndex)]=stay;
+    }
+    // Selected offers must never be reused after an earlier leg changed:
+    // even an identical downstream airport pair may now have a different
+    // departure date or connection feasibility. Preserve only the common
+    // untouched prefix of legs and their verified selection identifiers.
+    const selections={};let prefix=0;
+    while(prefix<old.length&&prefix<next.length&&old[prefix]===next[prefix])prefix++;
+    for(const [key,selection] of Object.entries(state.selections||{})){
+      const i=Number(key);
+      if(Number.isInteger(i)&&i>=0&&i<prefix-1)selections[String(i)]=selection;
+    }
     state.route=next;
-    state.autoConnectors=(state.autoConnectors||[]).filter(code=>next.includes(code));
+    state.stays=stays;
+    state.selections=selections;
+    state.autoConnectors=[];
     state.autoConnectorIndices=[];
     return state;
   }
