@@ -31,7 +31,8 @@ try {
     assert(await page.locator('#showEntireTrip').isEnabled(),'Show entire trip becomes available');
     await page.locator('#showEntireTrip').click();
     await page.goto(base+'/itinerary.html?route=DTW,APN,DTW&date=2026-12-09',{waitUntil:'domcontentloaded'});
-    if(width<=860)await page.locator('#startDateButton').click();
+    assert(await page.locator('#startDateCalendar').isHidden(),'Calendar starts collapsed at every viewport');
+    await page.locator('#startDateButton').click();
     await page.locator('#calendarScope').waitFor({state:'visible'});
     const summary=await page.locator('#summary').innerText();
     assert(!/Itinerary complete/i.test(summary),'A route without confirmed bookings cannot be marked complete');
