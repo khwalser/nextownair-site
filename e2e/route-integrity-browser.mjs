@@ -7,6 +7,10 @@ try {
   for(const width of [390, 768, 1366]) {
     const page=await browser.newPage({viewport:{width,height:900}});
     const errors=[];page.on('pageerror',error=>errors.push(String(error)));
+    // Deterministic provider outages must not masquerade as priced inventory.
+    // Keep this UI test independent of live provider quotas and costs.
+    await page.route('**/api/flights?**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({contractVersion:'nta-flights-v1',sourceProvider:'duffel',liveMode:true,offers:[],checkedAt:new Date().toISOString()})}));
+    await page.route('**/api/schedule-calendar?**',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'schedule_provider_not_configured',message:'No schedule provider configured'})}));
     await page.goto(base+'/index.html?route=DTW,APN,DTW&auto=1&date=2026-12-09',{waitUntil:'domcontentloaded'});
     await page.locator('#trip .stop').first().waitFor({state:'visible'});
     // An imported route can contain an automatic connector, but Start over
@@ -29,6 +33,8 @@ try {
     await page.goto(base+'/itinerary.html?route=DTW,APN,DTW&date=2026-12-09',{waitUntil:'domcontentloaded'});
     if(width<=860)await page.locator('#startDateButton').click();
     await page.locator('#calendarScope').waitFor({state:'visible'});
+    const summary=await page.locator('#summary').innerText();
+    assert(!/Itinerary complete/i.test(summary),'A route without confirmed bookings cannot be marked complete');
     const scope=await page.locator('#calendarScope').innerText();
     assert.match(scope,/DTW.*APN.*first flight leg/i,'Calendar labels its exact first leg');
     assert.match(scope,/Later flight legs.*not verified/i,'Calendar cannot imply downstream availability');
