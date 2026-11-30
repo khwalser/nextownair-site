@@ -172,7 +172,7 @@
   let calendarMonthDate=null;
   // On narrow screens keep the large month grid out of the way until requested.
   // Respect manual show/hide across asynchronous itinerary rerenders.
-  let calendarVisibilityPreference=!(window.matchMedia&&window.matchMedia('(max-width: 860px)').matches);
+  let calendarVisibilityPreference=false;
   let calendarLoadVersion=0;
   let calendarAutoLoadKey='';
   let calendarScheduleCompleteKey='';
