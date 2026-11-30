@@ -44,6 +44,23 @@ jobs:
         run: |
           npm install --no-save playwright@1.56.1
           npx playwright install --with-deps chromium
+      - name: Wait for intended production frontend assets
+        shell: bash
+        run: |
+          for attempt in $(seq 1 30); do
+            source=$(curl -fsSL --max-time 12 -H 'Cache-Control: no-cache' "https://nextownair.com/itinerary.js?ci=$GITHUB_SHA" || true)
+            styles=$(curl -fsSL --max-time 12 -H 'Cache-Control: no-cache' "https://nextownair.com/styles.css?ci=$GITHUB_SHA" || true)
+            if printf '%s' "$source" | grep -Fq 'let calendarVisibilityPreference=false;' \
+              && printf '%s' "$source" | grep -Fq 'Route plan assembled — booking is not complete.' \
+              && printf '%s' "$styles" | grep -Fq '.map-tools #showEntireTrip{display:inline-flex'; then
+              echo "Production contains the calendar, booking, and phone controls under test"
+              exit 0
+            fi
+            echo "Production assets not yet updated (attempt $attempt of 30)"
+            sleep 6
+          done
+          echo "Production never exposed the expected assets"
+          exit 1
       - name: Verify deployed site interactions
         env:
           E2E_BASE_URL: https://nextownair.com
