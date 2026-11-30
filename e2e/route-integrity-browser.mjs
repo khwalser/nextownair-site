@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const base=(process.env.E2E_BASE_URL||'https://nextownair.com').replace(/\/$/,'');
-const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome'});
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
 try {
   for(const width of [390, 768, 1366]) {
     const page=await browser.newPage({viewport:{width,height:900}});
