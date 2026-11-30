@@ -38,6 +38,7 @@ jobs:
       - name: 'Verify live production provider contracts (bounded: one priced request)'
         env:
           E2E_BASE_URL: https://nextownair.com
+          PROBE_LIVE_PROVIDER: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
         run: node e2e/production-provider-contract.mjs
       - name: Install browser runtime
         run: |
