@@ -35,7 +35,7 @@ jobs:
           node --check flight-provider.js
       - name: Verify route-state preservation
         run: node e2e/route-preservation-regression.mjs
-      - name: Verify live production provider contracts (bounded: one priced request)
+      - name: 'Verify live production provider contracts (bounded: one priced request)'
         env:
           E2E_BASE_URL: https://nextownair.com
         run: node e2e/production-provider-contract.mjs
