@@ -21,7 +21,7 @@ async function query(path){
  assert.equal(status,400,'Invalid schedule month must be rejected before the provider is called');
  console.log('PASS: schedule API rejects impossible months');
 }
-{
+if(process.env.PROBE_LIVE_PROVIDER==='1'){
  const {status,data}=await query('/api/flights?origin=DTW&destination=APN&date=2026-12-09');
  assert([200,429,502,503].includes(status),'Live fare service responded unexpectedly: '+status);
  if(status===200){
@@ -39,3 +39,5 @@ async function query(path){
   console.log('PROVIDER LIMITATION: HTTP '+status+' '+data.error+' (not treated as no flights)');
  }
 }
+
+if(process.env.PROBE_LIVE_PROVIDER!=='1')console.log('SKIP: priced Duffel request reserved for manual workflow dispatch to protect provider quota');
