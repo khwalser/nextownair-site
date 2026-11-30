@@ -38,8 +38,16 @@
     state.autoConnectorIndices=[...automatic].filter(i=>i>0&&i<repaired.length-1).sort((a,b)=>a-b);
     state.autoConnectors=[...new Set(state.autoConnectorIndices.map(i=>repaired[i]))];
     state.stays=stays;
-    // A changed leg sequence invalidates selected flight inventory.
-    state.selections={};
+    // Keep only selections on the unchanged leading leg sequence. New
+    // connectors invalidate that leg and everything after it, since their
+    // departure dates and feasible onward timings may have changed.
+    const selections={};let prefix=0;
+    while(prefix<original.length&&prefix<repaired.length&&original[prefix]===repaired[prefix])prefix++;
+    for(const [key,id] of Object.entries(state.selections||{})){
+      const i=Number(key);
+      if(Number.isInteger(i)&&i>=0&&i<prefix-1)selections[String(i)]=id;
+    }
+    state.selections=selections;
     state=window.NTA.save(state);
   }
   repairDirectItineraryRoute();
