@@ -222,6 +222,7 @@ h2{font-size:21px}h3{font-size:18px}
   .map-control-label{width:auto;min-width:0}
   .map-compact-select{display:block;width:100%;min-width:0}
   .map-tools .map-tool,.map-tools .map-filter,.map-tools .map-count{display:none}
+  .map-tools #showEntireTrip{display:inline-flex;grid-column:2;justify-self:start;align-items:center;min-height:34px;padding:5px 10px;font-size:12px}
   .region-status{grid-column:1 / -1;font-size:11px}
   .map-controls{padding:7px;gap:6px}
   #map{height:clamp(320px,48vh,460px)}
