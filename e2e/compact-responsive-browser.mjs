@@ -49,7 +49,9 @@ try{
    await page.keyboard.press('Escape');
    assert(await page.locator('#startDateCalendar').isHidden(),'Escape dismisses mobile calendar');
   }else{
-   assert(await page.locator('#startDateCalendar').isVisible(),'Desktop calendar remains available at a glance');
+   assert(await page.locator('#startDateCalendar').isHidden(),'Desktop calendar starts compact and opens on request');
+   await page.locator('#startDateButton').click();
+   assert(await page.locator('#startDateCalendar').isVisible(),'Desktop calendar opens on request');
   }
   const itinerary=await page.evaluate(()=>({
    overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
