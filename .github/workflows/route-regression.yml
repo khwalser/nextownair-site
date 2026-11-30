@@ -1,0 +1,44 @@
+name: NexTownAir production route and calendar regression
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'map.js'
+      - 'trip-state.js'
+      - 'itinerary.js'
+      - 'itinerary.html'
+      - 'index.html'
+      - 'styles.css'
+      - 'e2e/route-*.mjs'
+      - '.github/workflows/route-regression.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  route-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          node --check map.js
+          node --check trip-state.js
+          node --check itinerary.js
+          node --check flight-provider.js
+      - name: Verify route-state preservation
+        run: node e2e/route-preservation-regression.mjs
+      - name: Install browser runtime
+        run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Verify deployed site interactions
+        env:
+          E2E_BASE_URL: https://nextownair.com
+        run: node e2e/route-integrity-browser.mjs
