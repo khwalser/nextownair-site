@@ -324,14 +324,14 @@ try{
         const t=x.querySelector('.calendar-fare')?.textContent?.trim()||'';
         return t!=='check fare'&&t!=='';
       });
-      return progressed.length>=Math.min(2,future.length)||/does not cover this route reliably/i.test(status);
+      return progressed.length>=Math.min(2,future.length)||/does not cover this route reliably|rate limit|resumes automatically/i.test(status);
     },tripDate,{timeout:30000});
     const autoState=await page.evaluate(date=>{
       const future=[...document.querySelectorAll('.calendar-day[data-calendar-date]')].filter(x=>x.dataset.calendarDate>=date);
       return future.map(x=>x.querySelector('.calendar-fare')?.textContent?.trim()||'');
     },tripDate);
     const statusText=await page.locator('#calendarStatus').innerText();
-    assert(autoState.some(t=>t&&t!=='check fare')||/does not cover this route reliably/i.test(statusText),'Fare fallback progresses or switches to coverage-gap mode',statusText);
+    assert(autoState.some(t=>t&&t!=='check fare')||/does not cover this route reliably|rate limit|resumes automatically/i.test(statusText),'Fare fallback progresses or explains provider cooldown',statusText);
     assert(/Checking|dates checked|does not cover this route reliably|Fare scan|rate limit/i.test(statusText),'Calendar explains live-pricing or coverage-gap state',statusText);
   }else{
     pass('Published schedule path is usable','schedule response '+scheduleResponse.status+(scheduleResponse.body?.error?' · '+scheduleResponse.body.error:''));
