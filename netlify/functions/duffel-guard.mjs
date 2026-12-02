@@ -5,7 +5,17 @@
 // Site-wide Netlify Blobs survive warm starts and deploys.
 export function createDuffelGuard(store, now=()=>Date.now()){
   const slots=4, intervalMs=60000, slotRingMinutes=120;
-  const responseKey=(origin,destination,date)=>`fare/${origin}-${destination}-${date}`;
+  // A bounded 4096-bucket overwrite cache: never accumulates an unbounded
+  // key per searched route and travel date. Hash collisions are safe because
+  // the complete lookup key is checked on every read.
+  const lookupKey=(origin,destination,date)=>`${origin}|${destination}|${date}`;
+  function responseKey(origin,destination,date){
+    let hash=2166136261;
+    for(const char of lookupKey(origin,destination,date)){
+      hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);
+    }
+    return `fare/${(hash>>>0)%4096}`;
+  }
   const cooldownKey=minute=>`cooldown/${((minute%slotRingMinutes)+slotRingMinutes)%slotRingMinutes}`;
   function blocked(ms,reason='shared_rate_budget'){
     const retryAfterMs=Math.max(1000,Math.ceil(ms));
@@ -23,7 +33,7 @@ export function createDuffelGuard(store, now=()=>Date.now()){
   }
   async function cached(origin,destination,date){
     const entry=await store.get(responseKey(origin,destination,date),{type:'json',consistency:'strong'});
-    if(!entry||!entry.response||!Number.isFinite(entry.expiresAt)||entry.expiresAt<=now())return null;
+    if(!entry||entry.lookupKey!==lookupKey(origin,destination,date)||!entry.response||!Number.isFinite(entry.expiresAt)||entry.expiresAt<=now())return null;
     // Do not serve offers that have passed the supplier's own validity date.
     const offers=entry.response.offers||[];
     if(offers.some(o=>o.expiresAt&&Date.parse(o.expiresAt)<=now()+1500))return null;
@@ -72,7 +82,7 @@ export function createDuffelGuard(store, now=()=>Date.now()){
     // If even one returned offer has already expired, do not cache the result.
     const ttlMs=Math.max(0,Math.min(15000,bound));
     if(ttlMs<2000)return 0;
-    await store.setJSON(responseKey(origin,destination,date),{response,expiresAt:now()+ttlMs});
+    await store.setJSON(responseKey(origin,destination,date),{lookupKey:lookupKey(origin,destination,date),response,expiresAt:now()+ttlMs});
     return Math.max(1,Math.floor(ttlMs/1000));
   }
   return {cached,claim,recordCooldown,cache};
