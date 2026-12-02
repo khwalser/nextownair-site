@@ -23,7 +23,7 @@ const dates=['2026-11-25','2026-11-26','2026-11-27'];
 ctx.showMore('DTW','ORD','2026-11',dates,0);
 assert.equal(button.hidden,false,'Unpriced confirmed dates have a visible action');
 assert.equal(button.disabled,false);
-assert.match(button.textContent,/Check next 3 of 3 unchecked dates/);
+assert.match(button.textContent,/Check next 2 of 3 unchecked dates/);
 ctx.showMore('DTW','CIU','2026-11',dates,0);
 assert.match(button.textContent,/Check next 2 of 3 unchecked dates/,'Known coverage gap offers only two live fare checks');
 ctx.showMore('DTW','ORD','2026-11',dates,0);
@@ -54,7 +54,7 @@ const queuedDates=[];
 const queueCtx={
   window:{NTA:{diffDays:(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000)}},
   state:{startDate:'2026-11-20'},
-  AUTO_PRICE_WINDOW:31,
+  AUTO_PRICE_WINDOW:2,
   fareCoverageBlockedLegs:new Set(),
   fareLegKey:(a,b)=>a+'|'+b,
   fareKey:(a,b,d)=>a+'|'+b+'|'+d,
@@ -77,14 +77,14 @@ vm.createContext(queueCtx);
 vm.runInContext(source.slice(queueStart,queueEnd)+'\nthis.queueCalendarFarePricing=queueCalendarFarePricing;',queueCtx);
 const allDates=Array.from({length:11},(_,i)=>'2026-11-'+String(i+20).padStart(2,'0'));
 queueCtx.queueCalendarFarePricing('DTW','ORD',allDates,1);
-assert.equal(queuedDates.length,11,'All eleven published flight dates are queued automatically, not only five');
+assert.equal(queuedDates.length,2,'Only two near-term dates are queued automatically to protect the shared fare provider quota');
 assert.equal(queuedDates[0],'2026-11-20','Selected date is priced first');
 queueCtx.calendarFareJobs.clear();
 queuedDates.length=0;
 queueCtx.scheduleMonthData.set('DTW|ORD|2026-11',{error:true,code:'schedule_quota_exhausted'});
 queueCtx.queueCalendarFarePricing('DTW','ORD',allDates,2);
-assert.equal(queuedDates.length,5,'Unavailable schedule feed limits speculative automatic fare queries to five');
-console.log('PASS: Production fare queue prices all confirmed dates, prioritizes selected date, and bounds fallback checks');
+assert.equal(queuedDates.length,2,'Unavailable schedule feed limits speculative automatic fare queries to two');
+console.log('PASS: Production fare queue prioritizes selected dates and limits automatic pricing to two dates');
 
 queueCtx.calendarFareJobs.clear();
 queuedDates.length=0;
@@ -107,7 +107,7 @@ console.log('PASS: Traveler-selected calendar requests bypass blocked automated 
 
 
 assert(source.includes('calendarMoreFareControl(leg.a,leg.b,month,monthCells.map(cell=>cell.dataset.calendarDate),queued)'),'Schedule-quota fallback exposes manual checks for unchecked calendar days');
-assert(source.includes('queueCalendarFarePricing(leg.a,leg.b,remaining,calendarLoadVersion,Math.min(isKnownFareCoverageGap(leg.a,leg.b)?2:5,remaining.length),true)'),'Manual checks stay bounded and intentionally bypass automatic provider limits');
+assert(source.includes('queueCalendarFarePricing(leg.a,leg.b,remaining,calendarLoadVersion,Math.min(2,remaining.length),true)'),'Manual checks stay bounded and intentionally bypass automatic provider limits');
 assert(source.includes('dates checked;')&&source.includes('remain\' unchecked')===false,'Partial fallback scan uses checked counts instead of announcing completion');
 assert(source.includes('No selectable flight returned; this does not mean the flight is canceled.'),'First-leg missing inventory must not masquerade as a connection timing conflict');
 console.log('PASS: Partial scan remains truthful, additional checks are available, and first-leg empty results are explained');
