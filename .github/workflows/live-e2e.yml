@@ -14,6 +14,8 @@ on:
       - "data.js"
       - "styles.css"
       - "netlify/functions/**"
+      - "e2e/duffel-shared-budget-regression.mjs"
+      - "package.json"
       - "e2e/live-itinerary.mjs"
       - "e2e/multi-itinerary-smoke.mjs"
       - "e2e/phase4-regression.mjs"
@@ -77,6 +79,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Verify shared Duffel budget and cache regression
+        run: node e2e/duffel-shared-budget-regression.mjs
 
       - name: Phase 4 deterministic prototype regression
         id: phase4
