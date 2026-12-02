@@ -1,19 +1,19 @@
 {
-  "testedCommit": "60c462c9d3c9371797d1f4332e9936e49b6b8edf",
-  "runId": "46776257770",
-  "runUrl": "https://github.com/khwalser/nextownair-site/actions/runs/46776257770",
+  "testedCommit": "1901cf900955221e040439751db75290c9e716aa",
+  "runId": "46776808866",
+  "runUrl": "https://github.com/khwalser/nextownair-site/actions/runs/46776808866",
   "result": "fail",
   "steps": {
     "phase4": "success",
     "calendar": "success",
-    "pricing": "failure",
-    "network": "skipped",
-    "schedule": "skipped",
-    "coverage": "skipped",
-    "deployed": "skipped",
-    "assets": "skipped",
-    "multi": "skipped",
-    "browser": "skipped"
+    "pricing": "success",
+    "network": "success",
+    "schedule": "success",
+    "coverage": "success",
+    "deployed": "success",
+    "assets": "success",
+    "multi": "success",
+    "browser": "failure"
   },
-  "checkedAt": "2026-12-02T00:08:44.216Z"
+  "checkedAt": "2026-12-02T00:14:14.995Z"
 }
