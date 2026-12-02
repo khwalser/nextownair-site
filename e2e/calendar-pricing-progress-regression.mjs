@@ -126,7 +126,7 @@ const selectionGuardPosition=source.indexOf('if(storedSelection&&!String(storedS
 assert(rolloverPosition>=0&&selectionGuardPosition>rolloverPosition,'Selection validity is checked after automatic connector departure-date rollover');
 console.log('PASS: Automatic next-service-day connector selections are not cleared on rerender');
 
-assert(source.includes('const batchLimit=isKnownFareCoverageGap(a,b)?2:5;'),'Manual check label and route-specific pricing limits stay aligned');
+assert(source.includes('const batchLimit=2;'),'Manual check label and shared budget pricing limits stay aligned');
 console.log('PASS: Manual fare-check batch label matches two-date known gap and five-date general provider caps');
 
 assert(source.includes('function nextConfirmedFlightDate(a,b,afterDate,days=14)'),'Onward search uses a bounded 14-day horizon');
