@@ -60,8 +60,8 @@ assert(dtwOrd&&dtwOrd.activeFrom<='2026-11-20'&&dtwOrd.activeThrough>='2026-11-3
 assert.equal(dtwOrd.days.length,7,'DTW-ORD published flight must operate on all weekdays for November coverage');
 assert(/^https:\/\//.test(dtwOrd.sourceUrl),'Schedule pattern must retain a published citation');
 console.log('PASS: November DTW–ORD uses sourced operating-day coverage rather than unverified placeholder dates');
-assert.match(source,/const AUTO_PRICE_WINDOW=31;/,'Calendar automatically scans all published flight dates in a month');
-assert(source.includes('const bounded=fallback?5:isKnownFareCoverageGap(a,b)?2:AUTO_PRICE_WINDOW;'),'Unverified provider fallback limits to five checks and known fare gaps limit to two');
+assert.match(source,/const AUTO_PRICE_WINDOW=2;/,'Calendar automatically checks only two nearby dates to preserve shared provider quota');
+assert(source.includes('const bounded=fallback?2:isKnownFareCoverageGap(a,b)?2:AUTO_PRICE_WINDOW;'),'Unverified provider fallback and known fare gaps are limited to two checks');
 assert.match(source,/Checking live prices: /,'Calendar reports checked, priced, and queued counts during full-month scan');
 console.log('PASS: Calendar automatically prices published service dates and bounds unverified schedule fallback');
 console.log('PASS: Calendar availability distinguishes confirmed service, priced flight, and unverified dates');
