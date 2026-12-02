@@ -1,0 +1,27 @@
+name: One-time production Duffel coordination smoke
+on:
+  push:
+    paths:
+      - '.github/workflows/duffel-production-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Probe one production fare lookup and inspect coordination
+        run: |
+          node --input-type=module <<'NODE'
+          const url='https://nextownair.com/api/flights?origin=DTW&destination=APN&date=2026-12-10';
+          const timeout=AbortSignal.timeout(35000);
+          const response=await fetch(url,{signal:timeout,headers:{'Accept':'application/json'}});
+          const result=await response.json();
+          console.log(JSON.stringify({status:response.status,error:result.error||null,cache:response.headers.get('x-nta-fare-cache'),retryAfter:response.headers.get('retry-after'),offers:Array.isArray(result.offers)?result.offers.length:null}));
+          if(result.error==='pricing_coordination_unavailable')throw Error('Shared store is not working in production');
+          if(response.status===500||response.status===404)throw Error('Production fare endpoint inaccessible');
+          if(response.status===200&&(!Array.isArray(result.offers)||result.contractVersion!=='nta-flights-v1'))throw Error('Malformed fare response');
+          if(response.status===429&&!(Number(result.retryAfterMs)>0))throw Error('Rate limit lacks retry delay');
+          if(![200,429,502,503].includes(response.status))throw Error('Unexpected response '+response.status);
+          NODE
