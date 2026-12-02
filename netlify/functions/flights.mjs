@@ -1,4 +1,9 @@
-const https = require('https');
+import https from 'node:https';
+import {getStore} from '@netlify/blobs';
+import {createDuffelGuard} from './duffel-guard.mjs';
+
+// Coalesce identical concurrent lookups in one warm function instance.
+const inFlight = new Map();
 
 function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
 
@@ -220,21 +225,66 @@ async function handleRequest(event){
     return json(400,{error:'Use three-letter origin/destination codes and date=YYYY-MM-DD'});
   }
 
-  try{
-    const duffel=await searchDuffel(origin,destination,departureDate);
-    if(duffel)return json(200,duffel);
-
+  if(!process.env.DUFFEL_ACCESS_TOKEN){
     return json(503,{
       contractVersion:'nta-flights-v1',
       error:'pricing_not_configured',
       message:'No live fare provider is configured.'
     });
+  }
+  const key=`${origin}|${destination}|${departureDate}`;
+  if(inFlight.has(key))return inFlight.get(key);
+  const pending=handleGuardedSearch(origin,destination,departureDate);
+  inFlight.set(key,pending);
+  try{return await pending;}
+  finally{if(inFlight.get(key)===pending)inFlight.delete(key);}
+}
+async function handleGuardedSearch(origin,destination,departureDate){
+  let guard;
+  try{
+    guard=createDuffelGuard(getStore({name:'duffel-request-budget',consistency:'strong'}));
+    const cached=await guard.cached(origin,destination,departureDate);
+    if(cached)return json(200,cached.response,{
+      'Netlify-CDN-Cache-Control':`public, durable, max-age=${cached.ttlSeconds}`,
+      'X-NTA-Fare-Cache':'shared-hit'
+    });
+    const admission=await guard.claim();
+    if(!admission.ok){
+      return json(429,{
+        contractVersion:'nta-flights-v1',
+        error:admission.error==='shared_rate_budget'?'pricing_rate_limited':admission.error,
+        message:'Fare checks are temporarily queued by the shared provider budget. Please retry after the indicated interval.',
+        retryAfterMs:admission.retryAfterMs,
+        resetAt:admission.resetAt
+      },{'Retry-After':String(Math.ceil(admission.retryAfterMs/1000))});
+    }
+  }catch(error){
+    console.error('Shared Duffel coordination unavailable',error);
+    // Fail closed: no uncoordinated Duffel traffic from additional instances.
+    return json(503,{
+      contractVersion:'nta-flights-v1',
+      error:'pricing_coordination_unavailable',
+      message:'Live fare request coordination is temporarily unavailable. Retry shortly.'
+    },{'Retry-After':'15'});
+  }
+  try{
+    const duffel=await searchDuffel(origin,destination,departureDate);
+    if(!duffel)return json(503,{error:'pricing_not_configured',message:'No fare provider configured.'});
+    let seconds=0;
+    try{seconds=await guard.cache(origin,destination,departureDate,duffel);}
+    catch(error){console.error('Could not cache fare result',error);}
+    return json(200,duffel,seconds>0?{
+      'Netlify-CDN-Cache-Control':`public, durable, max-age=${seconds}`,
+      'X-NTA-Fare-Cache':'fresh'
+    }:{});
   }catch(err){
     console.error('flights api error',err);
     if(err?.statusCode===429){
       const resetHeader=String(err?.headers?.['ratelimit-reset']||'');
       const resetAt=Date.parse(resetHeader);
       const retryAfterMs=Number.isFinite(resetAt)?Math.max(1000,resetAt-Date.now()+500):60000;
+      try{await guard.recordCooldown(Date.now()+retryAfterMs);}
+      catch(error){console.error('Could not persist Duffel cooldown',error);}
       return json(429,{
         error:'pricing_rate_limited',
         message:'Live fare provider rate limit reached.',
@@ -244,8 +294,7 @@ async function handleRequest(event){
     }
     return json(502,{
       error:'pricing_lookup_failed',
-      message:'Flight pricing lookup is unavailable.',
-      details:String(err.message||err)
+      message:'Flight pricing lookup is unavailable.'
     });
   }
 }
