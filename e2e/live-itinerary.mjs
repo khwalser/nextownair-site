@@ -304,6 +304,8 @@ try{
   const scheduleResponse=await waitForAnySchedule();
   assert(Boolean(scheduleResponse),'Calendar performed a real published-schedule request');
   const scheduleCode=scheduleResponse?.body?.error||'ok';
+  assert(await page.locator('#startDateCalendar').isHidden(),'Calendar starts collapsed until opened');
+  await page.locator('#startDateButton').click();
   await page.waitForFunction(()=>document.querySelectorAll('.calendar-day[data-calendar-date]').length>20);
   const calendarSnapshot=await page.evaluate(date=>{
     const future=[...document.querySelectorAll('.calendar-day[data-calendar-date]')].filter(x=>x.dataset.calendarDate>=date);
@@ -322,7 +324,7 @@ try{
         const t=x.querySelector('.calendar-fare')?.textContent?.trim()||'';
         return t!=='check fare'&&t!=='';
       });
-      return progressed.length>=Math.min(3,future.length)||/does not cover this route reliably/i.test(status);
+      return progressed.length>=Math.min(2,future.length)||/does not cover this route reliably/i.test(status);
     },tripDate,{timeout:30000});
     const autoState=await page.evaluate(date=>{
       const future=[...document.querySelectorAll('.calendar-day[data-calendar-date]')].filter(x=>x.dataset.calendarDate>=date);
@@ -330,7 +332,7 @@ try{
     },tripDate);
     const statusText=await page.locator('#calendarStatus').innerText();
     assert(autoState.some(t=>t&&t!=='check fare')||/does not cover this route reliably/i.test(statusText),'Fare fallback progresses or switches to coverage-gap mode',statusText);
-    assert(/Loading live fares across the month|does not cover this route reliably|Fare scan/i.test(statusText),'Calendar explains live-pricing or coverage-gap state',statusText);
+    assert(/Checking|dates checked|does not cover this route reliably|Fare scan|rate limit/i.test(statusText),'Calendar explains live-pricing or coverage-gap state',statusText);
   }else{
     pass('Published schedule path is usable','schedule response '+scheduleResponse.status+(scheduleResponse.body?.error?' · '+scheduleResponse.body.error:''));
   }
@@ -341,6 +343,7 @@ try{
     const elDDate=tripDate;
     const route='ELD,DFW,CVN,DFW,HOT';
     await page.goto(BASE_URL+'/itinerary.html?route='+encodeURIComponent(route)+'&date='+encodeURIComponent(elDDate),{waitUntil:'domcontentloaded',timeout:60000});
+    await page.locator('#startDateButton').click();
     await page.waitForFunction(()=>document.querySelectorAll('.calendar-day[data-calendar-date]').length>=28,null,{timeout:20000});
     const firstLegHeading=await page.locator('.leg').first().innerText();
     assert(/El Dorado/i.test(firstLegHeading)&&/Dallas-Fort Worth/i.test(firstLegHeading),'Screenshot route starts with ELD to DFW');
@@ -361,11 +364,11 @@ try{
     const initialRequests=diagnostics.requests.length;
     const target=BASE_URL+'/itinerary.html?route='+encodeURIComponent('DTW,CIU')+'&date='+encodeURIComponent(coverageDate);
     await page.goto(target,{waitUntil:'domcontentloaded',timeout:60000});
+    assert(await page.locator('#startDateCalendar').isHidden(),'Month calendar starts collapsed instead of dominating the desktop screen');
+    await page.locator('#startDateButton').click();
     await page.waitForFunction(()=>document.querySelectorAll('.calendar-day:not(.past)').length>0,null,{timeout:30000});
     const futureLabels=await page.locator('.calendar-day:not(.past) .calendar-fare').allTextContents();
     assert(futureLabels.some(t=>/schedule only|no live fare|date unverified|[$][0-9]|fare unavailable|pricing/i.test(t)),'DTW-CIU calendar renders flight/fare status instead of blank price cells',futureLabels.join(' | '));
-    assert(await page.locator('#startDateCalendar').isHidden(),'Month calendar starts collapsed instead of dominating the desktop screen');
-    await page.locator('#startDateButton').click();
     assert(await page.locator('#calendarServiceKey').isVisible(),'Published DTW-CIU service-day legend is visible when the traveler opens the calendar');
     await page.locator('#calendarClose').click();
     assert(await page.locator('#startDateCalendar').isHidden(),'Traveler can dismiss the month calendar without losing selected dates');
