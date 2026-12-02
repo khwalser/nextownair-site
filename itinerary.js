@@ -159,7 +159,7 @@
   }
   const FARE_MAX_CONCURRENT=1;
   const FARE_START_GAP_MS=5000;
-  const AUTO_PRICE_WINDOW=31; // Price every published service date in the visible month.
+  const AUTO_PRICE_WINDOW=2; // Protect shared Duffel quota: auto-check selected and one nearby service date.
   const FARE_SESSION_KEY='nextownair.liveFares.v1';
   const FARE_SESSION_TTL_MS=5*60*1000;
   const SCHEDULE_FALLBACK_SESSION_KEY='nextownair.scheduleFallback.v1';
@@ -393,7 +393,7 @@
     const pending=dates.filter(date=>calendarFareJobs.has(fareKey(a,b,date))).length;
     button.hidden=!remaining.length;
     button.disabled=pending>0;
-    const batchLimit=isKnownFareCoverageGap(a,b)?2:5;
+    const batchLimit=2;
     button.textContent=pending>0
       ?`Checking ${pending} queued date${pending===1?'':'s'}…`
       :`Check next ${Math.min(batchLimit,remaining.length)} of ${remaining.length} unchecked date${remaining.length===1?'':'s'}`;
@@ -466,7 +466,7 @@
       const month=dates[0]&&monthKeyFromDate(dates[0]);
       const schedule=month&&scheduleMonthData.get(scheduleMonthKey(a,b,month));
       const fallback=Boolean(schedule&&schedule.error&&isScheduleFallbackCode(schedule.code));
-      const bounded=fallback?5:isKnownFareCoverageGap(a,b)?2:AUTO_PRICE_WINDOW;
+      const bounded=fallback?2:isKnownFareCoverageGap(a,b)?2:AUTO_PRICE_WINDOW;
       return Math.min(bounded,Math.max(1,Number(limit)||AUTO_PRICE_WINDOW));
     })());
     ordered.forEach(date=>{
@@ -514,7 +514,7 @@
       return !calendarFareJobs.has(key)&&(!data||(fareCoverageBlockedLegs.has(fareLegKey(leg.a,leg.b))&&data.coverageLimited&&!manualFareCheckedDates.has(key)));
     });
     if(!remaining.length)return;
-    queueCalendarFarePricing(leg.a,leg.b,remaining,calendarLoadVersion,Math.min(isKnownFareCoverageGap(leg.a,leg.b)?2:5,remaining.length),true);
+    queueCalendarFarePricing(leg.a,leg.b,remaining,calendarLoadVersion,Math.min(2,remaining.length),true);
     updateCalendarFareStatus();
   });
   function updateCalendarCell(date){
