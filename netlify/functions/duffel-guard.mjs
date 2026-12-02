@@ -17,7 +17,7 @@ export function createDuffelGuard(store, now=()=>Date.now()){
     // Check current and previous two windows. Duffel's reset is normally <=60s.
     for(let offset=0;offset<=2;offset++){
       const data=await store.get(cooldownKey(minute-offset),{type:'json',consistency:'strong'});
-      if(data&&Number.isFinite(data.until))until=Math.max(until,data.until);
+      if(data&&data.minute===minute-offset&&Number.isFinite(data.until))until=Math.max(until,data.until);
     }
     return until;
   }
@@ -56,7 +56,11 @@ export function createDuffelGuard(store, now=()=>Date.now()){
     const minute=Math.floor(now()/intervalMs);
     // Only one immutable write per minute; readers use the maximum of recent
     // entries. Never replace a newer cooldown with an older concurrent write.
-    await store.setJSON(cooldownKey(minute),{minute,until},{onlyIfNew:true});
+    const key=cooldownKey(minute);
+    const previous=await store.getWithMetadata(key,{type:'json',consistency:'strong'});
+    if(!previous||previous.data?.minute!==minute){
+      await store.setJSON(key,{minute,until},previous?{onlyIfMatch:previous.etag}:{onlyIfNew:true});
+    }
     return until;
   }
   async function cache(origin,destination,date,response){
